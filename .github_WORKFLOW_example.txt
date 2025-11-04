@@ -1,0 +1,2 @@
+# Example: build frontend and deploy to Firebase Hosting via GitHub Actions
+# Not fully configured here; replace with your project's secrets and settings.
