@@ -1,6 +1,5 @@
-# TODO: Add AddReview Component
-
-- [x] Create AddReview.js component in frontend/src/pages/ for adding new reviews only
-- [x] Add /add-review route in App.js and import AddReview component
-- [x] Update MovieDetails.js and RestaurantDetails.js to link to /add-review instead of /review for new reviews
-- [ ] Test the new AddReview component functionality
+- [ ] Modify frontend/src/pages/Home.js to import Firebase functions for querying reviews
+- [ ] Add state variables for reviews and loading in Home component
+- [ ] Add useEffect hook to fetch latest 10 reviews from Firestore, ordered by createdAt descending
+- [ ] Add a "Latest Reviews" section to the Home page JSX, displaying review text and date for each review
+- [ ] Test the changes by running the app and verifying reviews appear on the home page

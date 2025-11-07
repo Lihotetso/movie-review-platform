@@ -1,0 +1,131 @@
+/* ---------- Reset & Base ---------- */
+*, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+body { 
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+  background:#f5f7fa; 
+  color:#333; 
+  line-height:1.6; 
+}
+
+/* ---------- Layout ---------- */
+.container { 
+  display:flex; 
+  min-height:100vh; 
+}
+.sidebar { 
+  width:260px; 
+  background:#2c3e50; 
+  color:#ecf0f1; 
+  padding:2rem 1.5rem; 
+}
+.main { 
+  flex:1; 
+  padding:2rem; 
+  background:#fff; 
+}
+
+/* ---------- Sidebar ---------- */
+.logo { 
+  font-size:1.8rem; 
+  font-weight:700; 
+  margin-bottom:2rem; 
+}
+.nav a { 
+  display:block; 
+  color:#bdc3c7; 
+  padding:0.75rem 0; 
+  text-decoration:none; 
+  transition:color .2s; 
+}
+.nav a:hover, .nav a.active { 
+  color:#fff; 
+}
+.user { 
+  margin-top:auto; 
+  padding-top:1.5rem; 
+  border-top:1px solid #34495e; 
+}
+.user span { 
+  display:block; 
+  margin-bottom:.5rem; 
+  color:#ecf0f1; 
+}
+.logout-btn { 
+  background:#e74c3c; 
+  color:#fff; 
+  border:none; 
+  padding:.65rem 1rem; 
+  width:100%; 
+  border-radius:4px; 
+  cursor:pointer; 
+  font-weight:600; 
+  transition:background .2s; 
+}
+.logout-btn:hover { 
+  background:#c0392b; 
+}
+
+/* ---------- Main Content ---------- */
+.header { 
+  display:flex; 
+  justify-content:space-between; 
+  align-items:center; 
+  margin-bottom:2rem; 
+}
+.header h1 { 
+  font-size:2.2rem; 
+  color:#2980b9; 
+}
+.btn-primary { 
+  background:#3498db; 
+  color:#fff; 
+  border:none; 
+  padding:.75rem 1.5rem; 
+  border-radius:4px; 
+  cursor:pointer; 
+  font-weight:600; 
+  transition:background .2s; 
+}
+.btn-primary:hover { 
+  background:#2980b9; 
+}
+
+.empty-state { 
+  text-align:center; 
+  padding:4rem 2rem; 
+  color:#7f8c8d; 
+}
+.empty-state h2 { 
+  font-size:1.5rem; 
+  margin-bottom:.75rem; 
+  color:#2c3e50; 
+}
+.empty-state p { 
+  margin-bottom:1.5rem; 
+}
+.btn-secondary { 
+  background:#95a5a6; 
+  color:#fff; 
+}
+.btn-secondary:hover { 
+  background:#7f8c8d; 
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width:768px) {
+  .container { 
+    flex-direction:column; 
+  }
+  .sidebar { 
+    width:100%; 
+    padding:1.5rem; 
+  }
+  .header { 
+    flex-direction:column; 
+    align-items:stretch; 
+    gap:1rem; 
+  }
+  .header h1 { 
+    font-size:1.8rem; 
+  }
+}

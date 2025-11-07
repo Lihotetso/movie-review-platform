@@ -1,151 +1,162 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { getReviews } from '../services/firebase';
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { collection, query, orderBy, limit, getDocs } from "firebase/firestore";
+import { db } from "../firebase";
+import { getMovie } from "../api";
 
-const Home = () => {
-  const [recentReviews, setRecentReviews] = useState([]);
-  const [stats, setStats] = useState({ totalReviews: 0, totalMovies: 0 });
+export default function Home() {
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [reviews, setReviews] = useState([]);
+  const [loadingReviews, setLoadingReviews] = useState(true);
 
   useEffect(() => {
-    loadRecentReviews();
+    if (!localStorage.getItem("welcomeSeen")) {
+      setShowWelcome(true);
+      localStorage.setItem("welcomeSeen", "true");
+    }
   }, []);
 
-  const loadRecentReviews = async () => {
-    try {
-      const reviews = await getReviews();
-      // Get 3 most recent reviews
-      const sortedReviews = reviews
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .slice(0, 3);
+  useEffect(() => {
+    const fetchLatestReviews = async () => {
+      try {
+        const q = query(collection(db, "reviews"), orderBy("createdAt", "desc"), limit(10));
+        const querySnapshot = await getDocs(q);
+        let reviewsData = [];
+        querySnapshot.forEach((doc) => {
+          reviewsData.push({ id: doc.id, ...doc.data() });
+        });
 
-      setRecentReviews(sortedReviews);
-      setStats({
-        totalReviews: reviews.length,
-        totalMovies: [...new Set(reviews.map(r => r.movieTitle))].length
-      });
-    } catch (error) {
-      console.error('Error loading reviews:', error);
-    }
-  };
+        // Try to attach poster images for movie reviews (falls back gracefully)
+        reviewsData = await Promise.all(
+          reviewsData.map(async (r) => {
+            try {
+              if (r.type === 'movie' && r.movieId) {
+                const movie = await getMovie(r.movieId);
+                if (movie && movie.poster_path) {
+                  r.poster = `https://image.tmdb.org/t/p/w185${movie.poster_path}`;
+                }
+              }
+            } catch (err) {
+              // ignore poster fetch errors
+            }
+            return r;
+          })
+        );
 
-  return (
-    <div className="home-page">
-      {/* Hero Section */}
-      <div className="hero-section bg-primary text-white py-5 mb-5 rounded">
-        <div className="container text-center">
-          <h1 className="display-4 fw-bold mb-3">🎬 MovieReview Hub</h1>
-          <p className="lead mb-4">
-            Discover, Share, and Discuss Your Favorite Movies and Restaurants with the Community
-          </p>
-          <div className="row justify-content-center">
-            <div className="col-md-8">
-              <p>
-                Join thousands of movie enthusiasts who share their honest reviews,
-                ratings, and insights about the latest blockbusters and timeless classics.
-              </p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <Link to="/search" className="btn btn-light btn-lg me-3">
-              🔍 Browse Movies
-            </Link>
-            <Link to="/review" className="btn btn-outline-light btn-lg">
-              ✍️ Write Review
-            </Link>
-          </div>
-        </div>
-      </div>
+        setReviews(reviewsData);
+        // DEBUG: log fetched reviews to help diagnose missing display issues
+        console.log('Home: fetched reviews', reviewsData);
+      } catch (error) {
+        console.error("Error fetching latest reviews:", error);
+      } finally {
+        setLoadingReviews(false);
+      }
+    };
 
-      {/* Stats Section */}
-      <div className="container">
-        <div className="row text-center mb-5">
-          <div className="col-md-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-body">
-                <h2 className="text-primary">{stats.totalReviews}+</h2>
-                <p className="mb-0">Reviews Written</p>
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-body">
-                <h2 className="text-primary">{stats.totalMovies}+</h2>
-                <p className="mb-0">Movies Reviewed</p>
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="card border-0 shadow-sm">
-              <div className="card-body">
-                <h2 className="text-primary">5⭐</h2>
-                <p className="mb-0">Average Rating</p>
-              </div>
-            </div>
-          </div>
-        </div>
+    fetchLatestReviews();
+  }, []);
 
-        {/* Recent Reviews Section */}
-        {recentReviews.length > 0 && (
-          <div className="row">
-            <div className="col-12">
-              <div className="d-flex justify-content-between align-items-center mb-4">
-                <h3>Recent Reviews</h3>
-                <Link to="/search" className="btn btn-outline-primary">
-                  View All Reviews
-                </Link>
-              </div>
+  // Helper to format createdAt that might be a Firestore Timestamp, JS Date, or string
+  function formatDate(createdAt) {
+    if (!createdAt) return "";
+    // Firestore Timestamp with seconds
+    if (createdAt.seconds) return new Date(createdAt.seconds * 1000).toLocaleDateString();
+    // Firestore Timestamp (with toDate)
+    if (typeof createdAt.toDate === 'function') return createdAt.toDate().toLocaleDateString();
+    // JS Date or string
+    const d = new Date(createdAt);
+    if (!isNaN(d)) return d.toLocaleDateString();
+    return "";
+  }
 
-              <div className="row">
-                {recentReviews.map((review) => (
-                  <div key={review.id} className="col-lg-4 col-md-6 mb-4">
-                    <div className="card review-card h-100 shadow-sm">
-                      <div className="card-body">
-                        <div className="d-flex justify-content-between align-items-start mb-3">
-                          <h6 className="card-title mb-0 text-truncate">
-                            {review.movieTitle}
-                          </h6>
-                          <span className="badge bg-warning text-dark">
-                            {review.rating}⭐
-                          </span>
-                        </div>
-                        <p className="card-text review-text">
-                          {review.text.length > 120
-                            ? `${review.text.substring(0, 120)}...`
-                            : review.text
-                          }
-                        </p>
-                        <div className="review-footer mt-auto">
-                          <small className="text-muted">
-                            By {review.userName} • {new Date(review.createdAt.seconds * 1000).toLocaleDateString()}
-                          </small>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+  const closeModal = () => setShowWelcome(false);
 
-        {/* Call to Action */}
-        <div className="row mt-5">
-          <div className="col-12 text-center">
-            <div className="bg-light p-5 rounded">
-              <h3>Ready to Share Your Thoughts?</h3>
-              <p className="text-muted mb-4">
-                Join our community of movie enthusiasts and start reviewing today!
-              </p>
-              <Link to="/review" className="btn btn-primary btn-lg">
-                Get Started - It's Free!
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  // Build the content separately to simplify nesting and avoid syntax issues
+  const title = React.createElement("h2", { className: "text-center mb-4" }, "Latest Reviews");
+
+  const loadingNode = React.createElement(
+    "div",
+    { className: "text-center" },
+    React.createElement("div", { className: "spinner-border text-primary", role: "status" },
+      React.createElement("span", { className: "visually-hidden" }, "Loading...")
+    )
   );
-};
 
-export default Home;
+  const emptyNode = React.createElement(
+    "p",
+    { className: "text-center text-muted" },
+    "No reviews yet. Be the first to write one!"
+  );
+
+  const reviewsGrid = React.createElement(
+    "div",
+    { className: "row g-3" },
+    ...reviews.map((review) => {
+      const posterNode = review.poster
+        ? React.createElement("img", { src: review.poster, className: "card-img-top", alt: review.itemTitle || review.movieTitle || "Poster", style: { height: 300, objectFit: 'cover' } })
+        : React.createElement("div", { style: { height: 300, background: '#eee' } });
+
+      const movieLink = review.movieId
+        ? React.createElement(Link, { to: `/movie/${review.movieId}`, className: "btn btn-sm btn-outline-secondary" }, "View movie")
+        : null;
+
+      const cardBody = React.createElement(
+        "div",
+        { className: "card-body" },
+        React.createElement("h5", { className: "card-title" }, review.itemTitle || review.movieTitle || "Untitled"),
+        React.createElement("p", { className: "card-text" }, review.text),
+        React.createElement(
+          "div",
+          { className: "d-flex justify-content-between align-items-center mt-3" },
+          React.createElement("small", { className: "text-muted" }, formatDate(review.createdAt) || ""),
+          movieLink
+        )
+      );
+
+      const card = React.createElement(
+        Link,
+        { to: `/view-review/${review.id}`, className: "card h-100 text-decoration-none text-dark" },
+        posterNode,
+        cardBody
+      );
+
+      return React.createElement("div", { key: review.id, className: "col-12 col-md-6 col-lg-4" }, card);
+    })
+  );
+
+  const content = loadingReviews ? loadingNode : reviews.length === 0 ? emptyNode : reviewsGrid;
+
+  return React.createElement(
+    "div",
+    { className: "container mt-4" },
+    // Welcome Section
+    React.createElement(
+      "div",
+      { className: "text-center mb-5" },
+      React.createElement("h1", { className: "display-4 mb-3" }, "Welcome to Movie Review Platform"),
+      React.createElement(
+        "p",
+        { className: "lead mb-4" },
+        "An application where users can create reviews and ratings for movies, read others' reviews, update their own, and delete them."
+      ),
+      React.createElement(
+        "div",
+        { className: "d-flex justify-content-center gap-3" },
+        React.createElement(
+          Link,
+          { to: "/search", className: "btn btn-primary" },
+          "Search Movies"
+        ),
+        React.createElement(
+          Link,
+          { to: "/create-review", className: "btn btn-outline-primary" },
+          "Write Review"
+        )
+      )
+    ),
+    // Reviews Section with title and content
+    React.createElement("hr", { className: "my-5" }),
+    title,
+    content
+  );
+}

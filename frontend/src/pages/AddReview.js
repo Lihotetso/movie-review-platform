@@ -26,7 +26,7 @@ export default function AddReview() {
     async function loadData() {
       try {
         if (itemId) {
-          const itemData = type === "movie" ? await getMovie(itemId) : await getRestaurant(itemId);
+          const itemData = type === "restaurant" ? await getRestaurant(itemId) : await getMovie(itemId);
           setItem(itemData);
         }
       } catch (err) {
@@ -38,6 +38,15 @@ export default function AddReview() {
 
     loadData();
   }, [itemId, type]);
+
+  // If a title was passed via query params (from browse), use it as a fallback
+  useEffect(() => {
+    const titleParam = new URLSearchParams(window.location.search).get("title");
+    if (!item && titleParam) {
+      setItem({ title: decodeURIComponent(titleParam) });
+      setLoadingData(false);
+    }
+  }, [item]);
 
   // If the user is authenticated and name is empty, use their displayName as default
   useEffect(() => {
@@ -67,11 +76,77 @@ export default function AddReview() {
       rating: Number(rating),
       userName: name,
       userId: user.uid,
-      movieTitle: item?.title || item?.name,
-      createdAt: serverTimestamp()
+      itemTitle: item?.title || item?.name || new URLSearchParams(window.location.search).get("title") || "Untitled",
+      createdAt: serverTimestamp(),
     };
 
+    // If offline, queue the review locally and sync later
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      try {
+        const pending = JSON.parse(localStorage.getItem('pendingReviews') || '[]');
+        pending.push({ ...reviewData, queuedAt: Date.now() });
+        localStorage.setItem('pendingReviews', JSON.stringify(pending));
+        alert('You are offline — your review was saved locally and will be uploaded when you are back online.');
+        navigate(`/${type}/${itemId}`);
+        return;
+      } catch (err) {
+        console.error('Error saving pending review', err);
+        alert('Failed to save review locally');
+        return;
+      }
+    }
+
     try {
+      await addDoc(collection(db, "reviews"), reviewData);
+      alert("Review added successfully!");
+      navigate(`/${type}/${itemId}`);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to save review");
+    }
+    try {
+
+  // Sync pending reviews when back online
+  useEffect(() => {
+    let mounted = true;
+    async function syncPending() {
+      if (typeof navigator === 'undefined' || !navigator.onLine) return;
+      try {
+        const pending = JSON.parse(localStorage.getItem('pendingReviews') || '[]');
+        if (!pending || pending.length === 0) return;
+        for (const p of pending) {
+          try {
+            // add to firestore, set server timestamp
+            await addDoc(collection(db, 'reviews'), { ...p, createdAt: serverTimestamp() });
+            // remove this item from pending after success
+            const current = JSON.parse(localStorage.getItem('pendingReviews') || '[]');
+            const remaining = current.filter((x) => x.queuedAt !== p.queuedAt);
+            localStorage.setItem('pendingReviews', JSON.stringify(remaining));
+          } catch (err) {
+            console.error('Error syncing pending review', err);
+            // keep trying for remaining items later
+          }
+        }
+        if (mounted) {
+          // optionally notify the user
+          const remaining = JSON.parse(localStorage.getItem('pendingReviews') || '[]');
+          if (!remaining || remaining.length === 0) {
+            // no-op or toast
+          }
+        }
+      } catch (err) {
+        console.error('Error during pending sync', err);
+      }
+    }
+
+    syncPending();
+    const onOnline = () => syncPending();
+    window.addEventListener('online', onOnline);
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
       await addDoc(collection(db, "reviews"), reviewData);
       alert("Review added successfully!");
       navigate(`/${type}/${itemId}`);
@@ -90,7 +165,7 @@ export default function AddReview() {
         <p>Please log in to write a review.</p>
         <button
           className="btn btn-primary"
-          onClick={() => navigate("/login")}
+          onClick={() => navigate("/profile")}
         >
           Go to Login
         </button>
@@ -102,7 +177,7 @@ export default function AddReview() {
   return (
     <div className="add-review-container">
       <div className="add-review-form">
-        <h3>Add {type === "movie" ? "Movie" : "Restaurant"} Review</h3>
+        <h3>Add Movie Review</h3>
         <form onSubmit={submit}>
           <div className="mb-3">
             <label className="form-label">Your name</label>
