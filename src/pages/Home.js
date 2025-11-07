@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getReviews } from '../services/firebase';
+import { getReviews } from '../firebase';
 
 const Home = () => {
   const [recentReviews, setRecentReviews] = useState([]);

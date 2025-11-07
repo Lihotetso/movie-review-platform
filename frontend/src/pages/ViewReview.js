@@ -67,7 +67,7 @@ export default function ViewReview() {
           <div className="card">
             <div className="card-header d-flex justify-content-between align-items-center">
               <h3>Review Details</h3>
-              <Link to={`/${review.type}/${review.movieId}`} className="btn btn-secondary">Back to {review.type === 'movie' ? 'Movie' : 'Restaurant'}</Link>
+              <Link to={`/movie/${review.movieId}`} className="btn btn-secondary">Back to Movie</Link>
             </div>
             <div className="card-body">
               <div className="mb-3">

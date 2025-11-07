@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { collection, doc, getDoc, addDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db, auth } from "../firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { getMovie, getRestaurant } from "../api";
+import { getMovie } from "../api";
 
 export default function Review() {
   const [searchParams] = useSearchParams();
@@ -48,8 +48,15 @@ export default function Review() {
         }
 
         if (itemId) {
-          const itemData = type === "movie" ? await getMovie(itemId) : await getRestaurant(itemId);
+          const itemData = await getMovie(itemId);
           setItem(itemData);
+        }
+        // If a title was provided via query param (from browse page), and getMovie
+        // didn't return a title, use the provided title as a fallback so reviews
+        // aren't saved as "Untitled"
+        const titleParam = new URLSearchParams(window.location.search).get("title");
+        if (!item && titleParam) {
+          setItem({ title: decodeURIComponent(titleParam) });
         }
       } catch (err) {
         console.error("Error loading data:", err);
@@ -89,7 +96,8 @@ export default function Review() {
       rating: Number(rating),
       userName: name,
       userId: user.uid,
-      movieTitle: item?.title || item?.name,
+      // Prefer the fetched item's title, but fall back to title query param when provided
+      movieTitle: item?.title || item?.name || new URLSearchParams(window.location.search).get("title") || "Untitled",
       createdAt: new Date()
     };
 
@@ -141,7 +149,7 @@ export default function Review() {
   return (
     <div className="add-review-container">
       <div className="add-review-form">
-        <h3>{edit ? "Edit" : "Add"} {type === "movie" ? "Movie" : "Restaurant"} Review</h3>
+        <h3>{edit ? "Edit" : "Add"} Movie Review</h3>
         <form onSubmit={submit}>
           <div className="mb-3">
             <label className="form-label">Your name</label>

@@ -1,6 +1,10 @@
 import axios from 'axios';
 const BACKEND = process.env.REACT_APP_BACKEND || 'http://localhost:5000';
 
+// TMDB API configuration
+const TMDB_BASE = 'https://api.themoviedb.org/3';
+const TMDB_KEY = process.env.REACT_APP_TMDB_KEY;
+
 // Mock data for testing when TMDB API is not available
 const mockMovies = [
   {
@@ -30,30 +34,54 @@ const mockMovies = [
 ];
 
 const mockRestaurants = [
-  { id: 101, title: 'The Golden Spoon', overview: 'Fine dining experience with exquisite cuisine and impeccable service.', address: '123 Main St, City', cuisine: 'Fine Dining', rating: 4.8 },
-  { id: 102, title: 'Ocean Breeze Cafe', overview: 'Seafood and coastal vibes with fresh catches daily.', address: '456 Oak Ave, City', cuisine: 'Seafood', rating: 4.5 },
-  { id: 103, title: 'Mountain View Grill', overview: 'Steaks and mountain views with premium cuts.', address: '789 Pine St, City', cuisine: 'Steakhouse', rating: 4.6 },
-  { id: 104, title: 'Urban Eats', overview: 'Modern fusion cuisine blending traditional and contemporary flavors.', address: '321 Elm St, City', cuisine: 'Fusion', rating: 4.4 },
-  { id: 105, title: 'Riverside Bistro', overview: 'French-inspired dishes with a cozy riverside atmosphere.', address: '654 Maple Ave, City', cuisine: 'French', rating: 4.3 },
-  { id: 106, title: 'Mario\'s Italian Kitchen', overview: 'Authentic Italian cuisine with fresh ingredients and traditional recipes.', address: '987 Cedar St, City', cuisine: 'Italian', rating: 4.5 },
-  { id: 107, title: 'Golden Dragon', overview: 'Traditional Chinese dishes with modern twists.', address: '147 Birch Ave, City', cuisine: 'Chinese', rating: 4.2 },
-  { id: 108, title: 'Taco Fiesta', overview: 'Authentic Mexican street food and margaritas.', address: '258 Walnut St, City', cuisine: 'Mexican', rating: 4.7 },
-  { id: 109, title: 'Burger Barn', overview: 'Juicy burgers and hand-cut fries made fresh daily.', address: '369 Spruce Ave, City', cuisine: 'American', rating: 4.3 },
-  { id: 110, title: 'Sushi Palace', overview: 'Fresh sushi and sashimi with traditional Japanese flavors.', address: '741 Ash St, City', cuisine: 'Japanese', rating: 4.6 },
-  { id: 111, title: 'Le Petit Bistro', overview: 'Cozy French bistro with classic dishes and wine.', address: '852 Fir St, City', cuisine: 'French', rating: 4.4 },
-  { id: 112, title: 'Spice Garden', overview: 'Indian cuisine with authentic spices and flavors.', address: '963 Willow Ave, City', cuisine: 'Indian', rating: 4.5 },
-  { id: 113, title: 'Mediterranean Delight', overview: 'Fresh Mediterranean dishes with olive oil and herbs.', address: '159 Poplar St, City', cuisine: 'Mediterranean', rating: 4.1 },
-  { id: 114, title: 'BBQ Heaven', overview: 'Slow-smoked barbecue with homemade sauces.', address: '357 Hickory Ave, City', cuisine: 'Barbecue', rating: 4.8 },
-  { id: 115, title: 'Vegan Paradise', overview: 'Plant-based dishes that are delicious and healthy.', address: '468 Chestnut St, City', cuisine: 'Vegan', rating: 4.0 }
+  {
+    id: 1,
+    title: "Olive Garden",
+    cuisine: "Italian",
+    address: "123 Main St, Anytown, USA",
+    rating: 4.2,
+    overview: "A family-friendly Italian restaurant chain known for its unlimited soup, salad, and breadsticks."
+  },
+  {
+    id: 2,
+    title: "Sushi Palace",
+    cuisine: "Japanese",
+    address: "456 Oak Ave, Somewhere, USA",
+    rating: 4.5,
+    overview: "Authentic Japanese sushi and hibachi dining experience."
+  },
+  {
+    id: 3,
+    title: "Taco Bell",
+    cuisine: "Mexican",
+    address: "789 Pine Rd, Elsewhere, USA",
+    rating: 3.8,
+    overview: "Fast-food Mexican cuisine with a variety of tacos, burritos, and quesadillas."
+  },
+  {
+    id: 4,
+    title: "The Steakhouse",
+    cuisine: "American",
+    address: "101 Elm St, Nowhere, USA",
+    rating: 4.7,
+    overview: "Premium steaks and fine dining in an elegant atmosphere."
+  }
 ];
 
 export async function searchMovies(query){
-  // For now, return mock data filtered by query
-  // Uncomment the lines below when TMDB API key is available
-  // const res = await axios.get(`${BACKEND}/api/search`, { params: { query }});
-  // return res.data;
+  // Try TMDB API first if key is available
+  if (TMDB_KEY) {
+    try {
+      const res = await axios.get(`${TMDB_BASE}/search/movie`, {
+        params: { api_key: TMDB_KEY, query }
+      });
+      return res.data;
+    } catch (error) {
+      console.warn('TMDB API failed, falling back to mock data:', error.message);
+    }
+  }
 
-  // Mock implementation
+  // Fallback to mock data
   const filteredMovies = mockMovies.filter(movie =>
     movie.title.toLowerCase().includes(query.toLowerCase().trim())
   );
@@ -64,26 +92,40 @@ export async function searchMovies(query){
   };
 }
 
-export async function searchRestaurants(query){
-  // Mock implementation for restaurants
-  const filteredRestaurants = mockRestaurants.filter(restaurant =>
-    restaurant.title.toLowerCase().includes(query.toLowerCase().trim())
-  );
-
-  return {
-    results: filteredRestaurants,
-    total_results: filteredRestaurants.length
-  };
-}
-
 export async function getMovie(id){
+  // Try TMDB API first if key is available
+  if (TMDB_KEY) {
+    try {
+      const res = await axios.get(`${TMDB_BASE}/movie/${id}`, {
+        params: { api_key: TMDB_KEY }
+      });
+      return res.data;
+    } catch (error) {
+      console.warn('TMDB API failed, falling back to mock data:', error.message);
+    }
+  }
+
+  // Check if it's a mock movie
+  const mockMovie = mockMovies.find(movie => movie.id === parseInt(id));
+  if (mockMovie) {
+    return mockMovie;
+  }
+
+  // Otherwise, try the backend
   const res = await axios.get(`${BACKEND}/api/movie/${id}`);
   return res.data;
 }
 
 export async function getRestaurant(id){
-  // Mock implementation for restaurants
-  const restaurant = mockRestaurants.find(r => r.id === parseInt(id));
-  if (!restaurant) throw new Error('Restaurant not found');
-  return restaurant;
+  // Check if it's a mock restaurant
+  const mockRestaurant = mockRestaurants.find(restaurant => restaurant.id === parseInt(id));
+  if (mockRestaurant) {
+    return mockRestaurant;
+  }
+
+  // Otherwise, try the backend (assuming backend has /api/restaurant/:id)
+  const res = await axios.get(`${BACKEND}/api/restaurant/${id}`);
+  return res.data;
 }
+
+
